@@ -8,8 +8,10 @@
 // place. The bot holds a net-short basket (BTC/ETH/SOL/HYPE perpetuals,
 // ~2.1x gross notional, up to ~2.6x into strength), sizes each leg by the
 // last 6h move (short more into a rally, back off into a dump, flip small
-// long only after a capitulation move), and brackets every UTC day: lock
-// the day at +7%, stop it at -5%, trail a +4% day that gives back to +1.5%.
+// long only after a capitulation move), and brackets every UTC day with a
+// high reward-to-risk ratio: lock the day at +15%, stop it at -5% (3:1),
+// and only trail once a day has been up +10% and gives back to +5% —
+// small gains are left to run, not banked early.
 // A hard equity floor flattens everything. Liquidation scores the entry at
 // the floor, so gross leverage stays well under the 5x venue cap.
 //
@@ -29,10 +31,13 @@ const KEY = process.env.CT_API_KEY ?? '';
 const COMMIT8 = process.env.RACE_COMMIT8 ?? '';
 const STATE_PATH = process.env.BOT_STATE ?? new URL('../bot-state.json', import.meta.url).pathname;
 const GROSS_CAP = Number(process.env.GROSS_CAP ?? 2.6);
-const DAY_TAKE = Number(process.env.DAY_TAKE ?? 0.07);
+const DAY_TAKE = Number(process.env.DAY_TAKE ?? 0.15);
 const DAY_STOP = Number(process.env.DAY_STOP ?? -0.05);
+const TRAIL_PEAK = Number(process.env.TRAIL_PEAK ?? 0.10);
+const TRAIL_LOCK = Number(process.env.TRAIL_LOCK ?? 0.05);
 const EQUITY_FLOOR = 78000;
-const ORDER_CAP_FRAC = 0.22; // venue caps one opening order at 25% of equity
+// Venue caps one opening order at 25% of equity; chunk below that.
+const ORDER_CAP_FRAC = Number(process.env.ORDER_CAP_FRAC ?? 0.22);
 
 // Base short weight per coin, as a fraction of equity (notional).
 const BASKET = [
@@ -201,7 +206,7 @@ async function trade() {
   console.log(`equity=${equity.toFixed(2)} day=${today} dayRet=${(dayRet * 100).toFixed(2)}% peak=${(peakRet * 100).toFixed(2)}%`);
   saveState(state);
 
-  const bracketHit = dayRet >= DAY_TAKE || dayRet <= DAY_STOP || (peakRet >= 0.04 && dayRet <= 0.015);
+  const bracketHit = dayRet >= DAY_TAKE || dayRet <= DAY_STOP || (peakRet >= TRAIL_PEAK && dayRet <= TRAIL_LOCK);
   if (equity < EQUITY_FLOOR || bracketHit || state.haltedDay === today) {
     if (bracketHit || equity < EQUITY_FLOOR) state.haltedDay = today;
     saveState(state);

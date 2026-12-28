@@ -19,8 +19,8 @@ about 2.1x gross notional (capped at 2.6x, well under the venue's 5x cap,
 because one liquidation scores the entry at the floor). Each leg is sized
 by its last 6-hour move: press the short into a rally, back off into a
 dump, and flip small long only after a capitulation move. Every UTC day
-is bracketed — lock the day at +7%, stop it at -5%, trail a day that was
-up 4% and gives back to +1.5% — and a hard equity floor flattens
+is bracketed — lock the day at +15%, stop it at -5% (3:1 reward-to-risk), trail a day that was
+up 10% and gives back to +5% — and a hard equity floor flattens
 everything. Orders are chunked under the venue's 25%-of-equity order cap
 and a drift band keeps turnover (and funding bleed) down.
 
