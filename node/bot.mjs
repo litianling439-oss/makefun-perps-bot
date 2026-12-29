@@ -49,7 +49,7 @@ const TRAIL_LOCK = Number(process.env.TRAIL_LOCK ?? 0.05);
 const EQUITY_FLOOR = 78000;
 // Venue caps one opening order at 25% of equity; chunk well below that so
 // entries and exits walk in gradually instead of one market sweep.
-const ORDER_CAP_FRAC = Number(process.env.ORDER_CAP_FRAC ?? 0.02);
+const ORDER_CAP_FRAC = Number(process.env.ORDER_CAP_FRAC ?? 0.05);
 
 const COINS = [
   { coin: 'BTC', qtyDecimals: 5 },
@@ -175,9 +175,18 @@ async function moveTo(state, row, equity, heldQty, targetNotional) {
       });
       delta -= Math.sign(delta) * chunkQty;
     } catch (err) {
-      if (!/volume cap/i.test(String(err.message))) throw err;
-      console.log('volume cap: waiting 65s');
-      await new Promise((r) => setTimeout(r, 65_000));
+      const msg = String(err.message);
+      if (/volume cap/i.test(msg)) {
+        console.log('volume cap: waiting 65s');
+        await new Promise((r) => setTimeout(r, 65_000));
+      } else if (/rate_limited|429/.test(msg)) {
+        // Venue allows 30 orders per 10 minutes per bot; pace through it.
+        const wait = Number(msg.match(/retry_after_seconds\D+(\d+)/)?.[1] ?? 30) + 2;
+        console.log(`order rate limit: waiting ${wait}s`);
+        await new Promise((r) => setTimeout(r, wait * 1000));
+      } else {
+        throw err;
+      }
     }
   }
 }
