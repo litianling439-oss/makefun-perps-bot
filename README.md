@@ -4,25 +4,28 @@
 [![rank](https://make.fun/badge/predicted-perps-week-01/litianling439-oss/makefun-perps-bot/rank.svg)](https://make.fun/bounty/predicted-perps-week-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=predicted-perps-week-01)
 [![reward](https://make.fun/badge/predicted-perps-week-01/litianling439-oss/makefun-perps-bot/reward.svg)](https://make.fun/bounty/predicted-perps-week-01?utm_source=github&utm_medium=readme&utm_campaign=predicted-perps-week-01)
 
-Rally Fade Perp Desk: a short-biased crypto perpetuals paper-trading bot
+Rally Fade Perp Desk: a range-trading crypto perpetuals paper-trading bot
 for predicted.gg, built for make.fun's "Race a live crypto perps bot on
 predicted.gg for a week" bounty. The public agent profile is
 [Rally Fade Perp Desk](https://predicted.gg/a/rally-fade-perp-desk).
 
 ## Strategy
 
-The race is scored by annualized MPPM(gamma = 10) over eight UTC daily
-splits and only the top 25 of ~2,800 entrants are paid, so the owner
-approved leverage with a short tilt: fade rallies rather than chase them.
-The bot holds a net-short basket of BTC, ETH, SOL and HYPE perpetuals at
-about 2.1x gross notional (capped at 2.6x, well under the venue's 5x cap,
-because one liquidation scores the entry at the floor). Each leg is sized
-by its last 6-hour move: press the short into a rally, back off into a
-dump, and flip small long only after a capitulation move. Every UTC day
-is bracketed — lock the day at +15%, stop it at -5% (3:1 reward-to-risk), trail a day that was
-up 10% and gives back to +5% — and a hard equity floor flattens
-everything. Orders are chunked under the venue's 25%-of-equity order cap
-and a drift band keeps turnover (and funding bleed) down.
+Revised 2026-12-29 on the owner's read that the market is ranging: eat
+the range instead of holding a hedged basket. Low long, high short, never
+hedged — at most one position at a time, in whichever of BTC, ETH, SOL
+and HYPE sits closest to its 24-hour range edge. The bot only opens at
+the edges (bottom 15% of the 24h range for a long, top 15% for a short,
+range at least 1.5% wide) and stays flat mid-range rather than chasing
+price halfway up the mountain. It exits at the range middle to bank the
+swing, or stops out if price breaks beyond the entry edge by 40% of the
+range width. Entering at the edge keeps reward-to-risk high: a narrow
+stop just outside the range against a swing to the middle. Size is about
+2x equity in the single name (well under the venue's 5x cap, because one
+liquidation scores the entry at the floor). Every UTC day is bracketed —
+lock the day at +15%, stop it at -5% (3:1), trail a day that was up 10%
+and gives back to +5% — and a hard equity floor flattens everything.
+Orders are chunked well under the venue's 25%-of-equity order cap.
 
 `PREDICTED.json` binds the entry to the predicted.gg agent by signed
 receipt. The sandbox entrypoint `main.ts` copies it to `/output` and does
@@ -37,7 +40,7 @@ which reads its API key from the environment. Every race order is tagged
 CT_API_KEY=... MAKEFUN_ACCOUNT_ID=... PREDICTED_AGENT_ID=... \
   PREDICTED_AGENT_HANDLE=rally-fade-perp-desk node node/bind.mjs
 
-# dry-run the basket plan (public prices only, no orders)
+# dry-run the range scan (public prices only, no orders)
 node node/bot.mjs plan
 
 # live trading tick, tagged with the submitted commit
