@@ -19,7 +19,7 @@ perpetuals at about 2.9x gross notional (capped at 3.6x, well under the
 venue's 5x cap, because one liquidation scores the entry at the floor).
 Each leg is sized by its last 6-hour move: press the short into a rally,
 back off into a dump, and flip small long only after a capitulation
-move; deeply negative funding trims a leg, deeply positive funding
+move; deeply negative volume-ratio sizing (heavy volume presses the short, a blow-off top presses hardest, quiet legs trim) and funding trims a leg, deeply positive funding
 presses it slightly. Every UTC day is bracketed at a 3:1
 reward-to-risk ratio — lock the day at +15%, stop it at -5%, trail a day
 that was up 10% and gives back to +5%, so small gains run instead of
