@@ -3,10 +3,11 @@
 // order is tagged client_order_id "mf1.<commit8>.<n>".
 //
 // Strategy (owner-directed; final revision 2026-12-29 evening: back to
+// fading rallies with leverage raised ~1.4x at the owner's request —
 // fading rallies — the owner prefers shorting strength over buying dips,
 // and a range-waiting book was sitting flat while the race clock ran):
-//   - Net-short basket of BTC/ETH/SOL/HYPE perpetuals, ~2.1x gross
-//     notional, capped at 2.6x (venue cap 5x; one liquidation scores the
+//   - Net-short basket of BTC/ETH/SOL/HYPE perpetuals, ~2.9x gross
+//     notional, capped at 3.6x (venue cap 5x; one liquidation scores the
 //     entry at the floor, so leverage stays well under the cap).
 //   - Each leg is sized by its last 6h move: rally > +1.5% presses the
 //     short to 1.25x base weight, a dump past -3% backs off to 0.35x, and
@@ -38,7 +39,7 @@ const API = process.env.PREDICTED_API_URL ?? 'https://api.predicted.gg';
 const KEY = process.env.CT_API_KEY ?? '';
 const COMMIT8 = process.env.RACE_COMMIT8 ?? '';
 const STATE_PATH = process.env.BOT_STATE ?? new URL('../bot-state.json', import.meta.url).pathname;
-const GROSS_CAP = Number(process.env.GROSS_CAP ?? 2.6);
+const GROSS_CAP = Number(process.env.GROSS_CAP ?? 3.6);
 const DAY_TAKE = Number(process.env.DAY_TAKE ?? 0.15);
 const DAY_STOP = Number(process.env.DAY_STOP ?? -0.05);
 const TRAIL_PEAK = Number(process.env.TRAIL_PEAK ?? 0.10);
@@ -48,10 +49,10 @@ const ORDER_CAP_FRAC = Number(process.env.ORDER_CAP_FRAC ?? 0.05);
 
 // Base short weight per coin, as a fraction of equity (notional).
 const BASKET = [
-  { coin: 'BTC', weight: 0.55, qtyDecimals: 5 },
-  { coin: 'ETH', weight: 0.65, qtyDecimals: 4 },
-  { coin: 'SOL', weight: 0.45, qtyDecimals: 2 },
-  { coin: 'HYPE', weight: 0.45, qtyDecimals: 2 },
+  { coin: 'BTC', weight: 0.77, qtyDecimals: 5 },
+  { coin: 'ETH', weight: 0.91, qtyDecimals: 4 },
+  { coin: 'SOL', weight: 0.63, qtyDecimals: 2 },
+  { coin: 'HYPE', weight: 0.63, qtyDecimals: 2 },
 ];
 const symbolOf = (coin) => `${coin}-PERP.HYPERLIQUID`;
 

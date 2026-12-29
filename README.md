@@ -15,7 +15,7 @@ Final revision 2026-12-29 evening, on the owner's call: fade rallies
 rather than wait for range edges — the owner prefers shorting strength
 over buying dips, and a book sitting flat waiting for an edge wastes
 race clock. The bot holds a net-short basket of BTC, ETH, SOL and HYPE
-perpetuals at about 2.1x gross notional (capped at 2.6x, well under the
+perpetuals at about 2.9x gross notional (capped at 3.6x, well under the
 venue's 5x cap, because one liquidation scores the entry at the floor).
 Each leg is sized by its last 6-hour move: press the short into a rally,
 back off into a dump, and flip small long only after a capitulation
