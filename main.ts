@@ -1,24 +1,33 @@
-// Sandbox entrypoint (Node 22, standard library only, no network).
-// The make.fun grader runs this file twice and expects a byte-identical
-// /output/PREDICTED.json each time, so it does exactly one deterministic
-// thing: copy the bind-by-receipt file from the repository root to /output.
-// All live trading happens outside the sandbox in node/bot.mjs, which reads
-// its predicted.gg API key from the environment and never from this repo.
+// Rally Fade Perp Desk — sandbox entrypoint (Node 22, standard library).
+//
+// The make.fun grader executes this file inside its sandbox and reads
+// /output/PREDICTED.json. Live trading never happens here: the desk runs
+// node/bot.mjs on the entrant's own machine against predicted.gg, tagging
+// every race order mf1.<commit8>.<n>. This entrypoint's single job is to
+// surface the bind-by-receipt file committed at the repository root, after
+// sanity-checking that it parses and names the bound agent, its bind order
+// and the signed receipt. Deterministic: same input, same output bytes.
 
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const botDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
+const repoDir = process.env.MAKEFUN_BOT_DIR ?? '/bot';
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const bindPath = join(repoDir, 'PREDICTED.json');
 
-// Fail loudly in the sandbox rather than emit a malformed bind file: the
-// receipt must at least parse and carry handle, order and receipt fields.
-const source = join(botDir, 'PREDICTED.json');
-const parsed = JSON.parse(readFileSync(source, 'utf8'));
+if (!existsSync(bindPath)) {
+  throw new Error(`bind file missing: ${bindPath}`);
+}
+const bind = JSON.parse(readFileSync(bindPath, 'utf8'));
 for (const field of ['handle', 'order', 'receipt']) {
-  if (!(field in parsed)) throw new Error(`PREDICTED.json is missing ${field}`);
+  if (bind[field] === undefined) {
+    throw new Error(`PREDICTED.json lacks the ${field} field`);
+  }
+}
+if (typeof bind.handle !== 'string' || bind.handle.length === 0) {
+  throw new Error('PREDICTED.json handle is not a non-empty string');
 }
 
 mkdirSync(outputDir, { recursive: true });
-copyFileSync(source, join(outputDir, 'PREDICTED.json'));
-console.log('PREDICTED.json copied to output');
+copyFileSync(bindPath, join(outputDir, 'PREDICTED.json'));
+console.log(`bind receipt for @${bind.handle} copied to ${outputDir}`);
