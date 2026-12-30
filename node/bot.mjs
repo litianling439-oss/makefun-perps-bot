@@ -18,6 +18,12 @@
 //     a blow-off top (volume ratio >=2.5 with 1h RSI >=70) is pressed
 //     1.35x — high-volume euphoria is fuel for shorts, not a filter;
 //     quiet legs (<0.8x) are trimmed to 0.85x. Gross cap still binds.
+//   - Signal-end shorting (2026-12-31, owner framework): do not press
+//     into a breakout that is holding — price above the 1h MA25 with
+//     1h RSI >=70 and still above the 15m MA7 caps the leg at half
+//     base weight. Shorts press only once the move ends: RSI still
+//     hot (>=65) but price back below the 15m MA7 is a rejection,
+//     pressed 1.25x. Breakdowns keep the dump rules below.
 //   - Funding trims: deeply negative funding means shorts pay to hold,
 //     so the leg is cut; deeply positive funding pays shorts to wait,
 //     so it is pressed slightly.
@@ -98,8 +104,9 @@ async function hl(body) {
 // 6h and 24h returns from hourly candles, plus the live mid.
 async function market(coin) {
   const now = Date.now();
-  const [candles, mids] = await Promise.all([
+  const [candles, candles15, mids] = await Promise.all([
     hl({ type: 'candleSnapshot', req: { coin, interval: '1h', startTime: now - 30 * 3600e3, endTime: now } }),
+    hl({ type: 'candleSnapshot', req: { coin, interval: '15m', startTime: now - 8 * 3600e3, endTime: now } }),
     hl({ type: 'allMids' }),
   ]);
   const closes = candles.map((c) => Number(c.c)).filter((n) => n > 0);
@@ -122,15 +129,24 @@ async function market(coin) {
     }
     rsi = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
   }
-  return { mid, ret6: ret(6), ret24: ret(24), volRatio, rsi };
+  const ma = (arr, n) => (arr.length ? arr.slice(-n).reduce((a, b) => a + b, 0) / Math.min(n, arr.length) : 0);
+  const closes15 = candles15.map((c) => Number(c.c)).filter((n) => n > 0);
+  return {
+    mid, ret6: ret(6), ret24: ret(24), volRatio, rsi,
+    ma25: ma(closes, 25), ma7_15: ma(closes15, 7),
+  };
 }
 
 // Signed target weight: negative is short. Fade strength, respect dumps.
-export function targetWeight(base, ret6, fundingHourly = 0, volRatio = 1, rsi = 50) {
+export function targetWeight(base, ret6, fundingHourly = 0, volRatio = 1, rsi = 50, mid = 0, ma25 = 0, ma7_15 = 0) {
   let w;
   if (ret6 <= -0.05) w = base * 0.35; // capitulation: small long bounce
   else if (ret6 <= -0.03) w = -base * 0.35; // falling knife: mostly stand aside
-  else if (ret6 >= 0.015) w = -base * 1.25; // rally to fade: press the short
+  else if (mid > 0 && ma25 > 0 && ma7_15 > 0 && mid > ma25 && rsi >= 70 && mid >= ma7_15) {
+    w = -base * 0.5; // breakout holding: signal not ended, stand down
+  } else if (mid > 0 && ma7_15 > 0 && rsi >= 65 && mid < ma7_15) {
+    w = -base * 1.25; // rejection confirmed: the move ended, press
+  } else if (ret6 >= 0.015) w = -base * 1.25; // rally to fade: press the short
   else w = -base;
   // Volume-ratio sizing on short legs only: heavy volume confirms the
   // fade, a blow-off top (vol >=2.5x, RSI >=70) presses hardest, and
@@ -165,7 +181,7 @@ async function plan() {
   const funding = await fundingRates();
   for (const leg of BASKET) {
     const m = await market(leg.coin);
-    const w = targetWeight(leg.weight, m.ret6, funding.get(leg.coin) ?? 0, m.volRatio, m.rsi);
+    const w = targetWeight(leg.weight, m.ret6, funding.get(leg.coin) ?? 0, m.volRatio, m.rsi, m.mid, m.ma25, m.ma7_15);
     gross += Math.abs(w);
     rows.push({ ...leg, ...m, weight: w });
   }
